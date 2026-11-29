@@ -24,6 +24,10 @@ function StatAccumulateCell(x, y, z) {
   klpPx += cell.b;
   klpPy += cell.a;
   klpEnergy += 0.5*(cell.b*cell.b+cell.a*cell.a);
+  if(FD>=2) {
+    var aux = GetCell(x, y, 1);
+    klpEnergy += aux.r;
+  }
   if(colorType==2) klpCyan ++;
   if(colorType==4) klpMagenta ++;
   if(colorType==6) klpYellow ++;

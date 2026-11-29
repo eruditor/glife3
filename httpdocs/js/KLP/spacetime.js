@@ -21,5 +21,6 @@ function InitialFiller() {
     var colorType = 2*(1+floor(3*Frand32()));
 
     SetCell(x,y,0,colorType,0,vx,vy);
+    if(FD>=2) SetCell(x,y,1,0,0,0,0);
   }
 }
