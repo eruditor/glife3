@@ -16,10 +16,11 @@ var CalcFragmentShaderSource = `
 
   ivec2 Wrap(ivec2 p) {
     ivec2 size = fieldSize.xy;
-    return ivec2(
-      (p.x%size.x+size.x)%size.x,
-      (p.y%size.y+size.y)%size.y
-    );
+    if(p.x<0) p.x += size.x;
+    else if(p.x>=size.x) p.x -= size.x;
+    if(p.y<0) p.y += size.y;
+    else if(p.y>=size.y) p.y -= size.y;
+    return p;
   }
 
   vec4 CellAt(ivec2 offset) {
@@ -55,14 +56,12 @@ var CalcFragmentShaderSource = `
 
   bool Collision(
     ivec2 first,
+    vec4 a,
     ivec2 second,
+    vec4 b,
     out int axes
   ) {
-    vec4 a = CellAt(first);
-    vec4 b = CellAt(second);
     axes = 0;
-    if(!Occupied(a) || !Occupied(b)) return false;
-    if(CellKey(first)==CellKey(second)) return false;
 
     vec2 distance =
       vec2(second-first)+ParticleOffset(b)-ParticleOffset(a);
@@ -74,7 +73,11 @@ var CalcFragmentShaderSource = `
     return axes>0;
   }
 
-  ivec2 ChosenPartner(ivec2 base, out int chosenAxis) {
+  ivec2 ChosenPartner(
+    ivec2 base,
+    vec4 self,
+    out int chosenAxis
+  ) {
     ivec2 chosen = ivec2(99);
     int ownKey = CellKey(base);
     int bestKey = fieldSize.x*fieldSize.y;
@@ -82,11 +85,19 @@ var CalcFragmentShaderSource = `
 
     for(int iy=-2; iy<=2; iy++) {
       for(int ix=-2; ix<=2; ix++) {
+        if(ix==0 && iy==0) continue;
         ivec2 other = base+ivec2(ix,iy);
-        int otherKey = CellKey(other);
+        ivec2 otherCoord = Wrap(tex3coord.xy+other);
+        int otherKey = otherCoord.y*fieldSize.x+otherCoord.x;
         if(otherKey==ownKey) continue;
+        vec4 otherCell = texelFetch(
+          u_fieldtexture,
+          ivec3(otherCoord,0),
+          0
+        );
+        if(!Occupied(otherCell)) continue;
         int axes;
-        if(!Collision(base,other,axes)) continue;
+        if(!Collision(base,self,other,otherCell,axes)) continue;
         if(otherKey>=bestKey) continue;
         bestKey = otherKey;
         chosen = ivec2(ix,iy);
@@ -100,15 +111,20 @@ var CalcFragmentShaderSource = `
     vec4 self = CellAt(base);
     vec2 velocity = self.ba;
     int axes;
-    ivec2 partner = ChosenPartner(base,axes);
+    ivec2 partner = ChosenPartner(base,self,axes);
     if(axes==0) return velocity;
 
+    vec4 partnerCell = CellAt(base+partner);
     int reverseAxes;
-    ivec2 reverse = ChosenPartner(base+partner,reverseAxes);
+    ivec2 reverse = ChosenPartner(
+      base+partner,
+      partnerCell,
+      reverseAxes
+    );
     if(reverseAxes!=axes) return velocity;
-    if(CellKey(base+partner+reverse)!=CellKey(base)) return velocity;
+    if(!all(equal(partner+reverse,ivec2(0)))) return velocity;
 
-    vec2 otherVelocity = CellAt(base+partner).ba;
+    vec2 otherVelocity = partnerCell.ba;
     if(axes%2==1) velocity.x = otherVelocity.x;
     if(axes>=2) velocity.y = otherVelocity.y;
     return velocity;
@@ -116,19 +132,18 @@ var CalcFragmentShaderSource = `
 
   bool SafeProposal(
     ivec2 base,
+    vec4 self,
     out ivec2 oldBlocker,
     out bool hasOldBlocker
   ) {
-    vec4 self = CellAt(base);
     vec2 proposedOffset = ParticleOffset(self)+Step(self.ba);
-    int ownKey = CellKey(base);
     oldBlocker = ivec2(0);
     hasOldBlocker = false;
 
     for(int iy=-2; iy<=2; iy++) {
       for(int ix=-2; ix<=2; ix++) {
+        if(ix==0 && iy==0) continue;
         ivec2 other = base+ivec2(ix,iy);
-        if(CellKey(other)==ownKey) continue;
         vec4 cell = CellAt(other);
         if(!Occupied(cell)) continue;
         vec2 currentDistance =
@@ -152,21 +167,28 @@ var CalcFragmentShaderSource = `
     return true;
   }
 
-  bool MayMove(ivec2 base) {
+  bool MayMove(ivec2 base, vec4 self) {
     ivec2 blocker;
     bool hasBlocker;
-    if(!SafeProposal(base,blocker,hasBlocker)) return false;
+    if(!SafeProposal(
+      base,
+      self,
+      blocker,
+      hasBlocker
+    )) return false;
     if(!hasBlocker) return true;
 
+    vec4 blockerCell = CellAt(base+blocker);
     ivec2 reverseBlocker;
     bool hasReverseBlocker;
     if(!SafeProposal(
       base+blocker,
+      blockerCell,
       reverseBlocker,
       hasReverseBlocker
     )) return false;
     if(!hasReverseBlocker) return false;
-    return CellKey(base+blocker+reverseBlocker)==CellKey(base);
+    return all(equal(blocker+reverseBlocker,ivec2(0)));
   }
 
   vec4 AdvancedParticle(ivec2 base, out ivec2 shift) {
@@ -178,7 +200,7 @@ var CalcFragmentShaderSource = `
     vec2 offset = ParticleOffset(cell);
     vec2 velocity = cell.ba;
     vec2 proposed = offset+Step(velocity);
-    if(MayMove(base)) {
+    if(MayMove(base,cell)) {
       shift = ivec2(floor(proposed+.5));
       offset = proposed-vec2(shift);
     }
