@@ -7,6 +7,7 @@ var CalcFragmentShaderSource = `
   uniform `+field_Sampler+` u_fieldtexture;
   uniform highp uint u_nturn;
   uniform float u_dt;
+  uniform float u_chemistry;
 
   in vec2 v_texcoord;
   out `+field_Vec4P+` glFragColor[`+FD+`];
@@ -73,15 +74,57 @@ var CalcFragmentShaderSource = `
     return axes>0;
   }
 
+  float Affinity(float a, float b) {
+    float low = min(a,b);
+    float high = max(a,b);
+    if(low==2. && high==2.) return .55;  // H-H
+    if(low==2. && high==4.) return 1.;   // H-O
+    if(low==4. && high==4.) return .70;  // O-O
+    if(low==4. && high==6.) return 1.2;  // O-C
+    return 0.;
+  }
+
+  vec2 ChemicalImpulse(
+    ivec2 first,
+    vec4 a,
+    ivec2 second,
+    vec4 b
+  ) {
+    float affinity = Affinity(
+      ParticleColor(a),
+      ParticleColor(b)
+    );
+    if(affinity==0.) return vec2(0);
+
+    vec2 distance =
+      vec2(second-first)+ParticleOffset(b)-ParticleOffset(a);
+    float radius = length(distance);
+    if(radius<=1. || radius>=1.8) return vec2(0);
+
+    vec2 normal = distance/radius;
+    float radialVelocity = dot(b.ba-a.ba,normal);
+    // Soft well toward a slightly open contact distance.
+    // Strong radial damping dissipates the fall into the well so a slow
+    // approach becomes a capture instead of a hard-core slingshot.
+    float envelope = (1.8-radius)/.8;
+    float spring = .25*(radius-1.05);
+    float damping = 2.5*radialVelocity;
+    float impulse = 2.*u_dt*u_chemistry*affinity*envelope
+      *(spring+damping);
+    return impulse*normal;
+  }
+
   ivec2 ChosenPartner(
     ivec2 base,
     vec4 self,
-    out int chosenAxis
+    out int chosenAxis,
+    out vec2 chemicalImpulse
   ) {
     ivec2 chosen = ivec2(99);
     int ownKey = CellKey(base);
     int bestKey = fieldSize.x*fieldSize.y;
     chosenAxis = 0;
+    chemicalImpulse = vec2(0);
 
     for(int iy=-2; iy<=2; iy++) {
       for(int ix=-2; ix<=2; ix++) {
@@ -96,6 +139,12 @@ var CalcFragmentShaderSource = `
           0
         );
         if(!Occupied(otherCell)) continue;
+        chemicalImpulse += ChemicalImpulse(
+          base,
+          self,
+          other,
+          otherCell
+        );
         int axes;
         if(!Collision(base,self,other,otherCell,axes)) continue;
         if(otherKey>=bestKey) continue;
@@ -111,23 +160,34 @@ var CalcFragmentShaderSource = `
     vec4 self = CellAt(base);
     vec2 velocity = self.ba;
     int axes;
-    ivec2 partner = ChosenPartner(base,self,axes);
-    if(axes==0) return velocity;
+    vec2 chemicalImpulse;
+    ivec2 partner = ChosenPartner(
+      base,
+      self,
+      axes,
+      chemicalImpulse
+    );
+    if(axes==0) return velocity+chemicalImpulse;
 
     vec4 partnerCell = CellAt(base+partner);
     int reverseAxes;
+    vec2 unusedImpulse;
     ivec2 reverse = ChosenPartner(
       base+partner,
       partnerCell,
-      reverseAxes
+      reverseAxes,
+      unusedImpulse
     );
-    if(reverseAxes!=axes) return velocity;
-    if(!all(equal(partner+reverse,ivec2(0)))) return velocity;
+    if(
+      reverseAxes==axes &&
+      all(equal(partner+reverse,ivec2(0)))
+    ) {
+      vec2 otherVelocity = partnerCell.ba;
+      if(axes%2==1) velocity.x = otherVelocity.x;
+      if(axes>=2) velocity.y = otherVelocity.y;
+    }
 
-    vec2 otherVelocity = partnerCell.ba;
-    if(axes%2==1) velocity.x = otherVelocity.x;
-    if(axes>=2) velocity.y = otherVelocity.y;
-    return velocity;
+    return velocity+chemicalImpulse;
   }
 
   bool SafeProposal(
@@ -249,6 +309,7 @@ var CalcProgram = createProgram4Frag(
   gl,
   CalcFragmentShaderSource,
   [
-    "a_position", "u_fieldtexture", "u_nturn", "u_dt"
+    "a_position", "u_fieldtexture", "u_nturn",
+    "u_dt", "u_chemistry"
   ]
 );
