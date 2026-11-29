@@ -18,8 +18,8 @@ function InitialFiller() {
     var speed = KLPPhysics.initialMaxSpeed*Math.sqrt(Frand32());
     var vx = speed*Math.cos(angle);
     var vy = speed*Math.sin(angle);
+    var colorType = 2*(1+floor(3*Frand32()));
 
-    SetCell(x,y,0,1,0,0,0);
-    SetCell(x,y,1,0.5,0.5,vx,vy);
+    SetCell(x,y,0,colorType,0,vx,vy);
   }
 }
