@@ -24,11 +24,11 @@ var CalcFragmentShaderSource = `
   `+fs_GetCell()+`
 
   vec4 Interacted() {
-    vec4 source = GetCell(0,0,0);
+    vec4 source = GetCell(0, 0, 0);
     float mass = source.r;
     if(mass<=0.) return source;
 
-    float kinetic0 = 0.5*dot(source.gb,source.gb)/mass;
+    float kinetic0 = 0.5*dot(source.gb, source.gb)/mass;
     vec2 velocity = source.gb/mass;
     float repulsion = u_repulsion[tex3coord.z];
     vec2 impulse = vec2(0);
@@ -40,30 +40,25 @@ var CalcFragmentShaderSource = `
           int ny = iy-1;
           if(nx==0 && ny==0) continue;
 
-          vec4 other = GetCell(nx,ny,0);
+          vec4 other = GetCell(nx, ny, 0);
           float otherMass = other.r;
           if(otherMass<=0.) continue;
 
           float totalMass = mass+otherMass;
-          float excess = max(totalMass-u_density[tex3coord.z],0.);
+          float excess = max(totalMass-u_density[tex3coord.z], 0.);
           if(excess<=0.) continue;
 
           float reducedMass = mass*otherMass/totalMass;
           vec2 offset = vec2(nx,ny);
           vec2 direction = offset/length(offset);
-          float approach =
-            dot(other.gb/otherMass-velocity,direction);
+          float approach = dot(other.gb/otherMass-velocity, direction);
           if(approach>=0.) continue;
 
-          float response = clamp(
-            u_dt*repulsion*excess/u_density[tex3coord.z],
-            0., 1.
-          );
+          float response = clamp(u_dt*repulsion*excess/u_density[tex3coord.z], 0., 1.);
 
           // A partial elastic collision: response=1 reflects the normal
           // relative velocity, while smaller values dissipate part of it.
-          float collisionImpulse =
-            -2.*response*reducedMass*approach;
+          float collisionImpulse = -2.*response*reducedMass*approach;
           impulse -= collisionImpulse*direction;
         }
       }
@@ -74,17 +69,16 @@ var CalcFragmentShaderSource = `
       float bonding = u_bonding[tex3coord.z]*u_bonding[otherLayer];
       if(bonding<=0.) continue;
 
-      vec4 other = GetCell(0,0,otherLayer-tex3coord.z);
+      vec4 other = GetCell(0, 0, otherLayer-tex3coord.z);
       float otherMass = other.r;
       if(otherMass<=0.) continue;
 
       float reducedMass = mass*otherMass/(mass+otherMass);
-      impulse += u_adhesion*bonding*reducedMass
-        * (other.gb/otherMass-velocity);
+      impulse += u_adhesion*bonding*reducedMass*(other.gb/otherMass-velocity);
     }
 
     source.gb += impulse;
-    source.a += kinetic0-0.5*dot(source.gb,source.gb)/mass;
+    source.a += kinetic0 - 0.5*dot(source.gb, source.gb)/mass;
     return source;
   }
 
@@ -101,33 +95,19 @@ var CalcFragmentShaderSource = `
 
     // Correct the snapping error over roughly one cell-crossing time.
     // The correction velocity therefore stays comparable to velocity.
-    float correction = min(
-      u_focus*max(abs(move.x),abs(move.y)),
-      1.
-    );
-    vec2 correctedVelocity =
-      velocity-correction*(target-move)/u_dt;
+    float correction = min(u_focus*max(abs(move.x), abs(move.y)), 1.);
+    vec2 correctedVelocity = velocity-correction*(target-move)/u_dt;
 
     // Keep total energy as well as momentum.  The correction creates a
     // velocity variance.  It is paid for by the cell's internal energy.
     vec2 fraction = fract(abs(move));
     vec2 variance1 = fraction*(1.-fraction);
-    float meanKinetic = 0.5*(
-      dot(velocity,velocity)
-      + correction*correction
-        *(variance1.x+variance1.y)/(u_dt*u_dt)
-    );
-    float excess = source.a/mass
-      + 0.5*dot(velocity,velocity)-meanKinetic;
+    float meanKinetic = 0.5*(dot(velocity, velocity) + correction*correction*(variance1.x+variance1.y)/(u_dt*u_dt));
+    float excess = source.a/mass + 0.5*dot(velocity, velocity) - meanKinetic;
     float streamMass = weight*mass;
-    kinetic = 0.5*streamMass
-      * dot(correctedVelocity,correctedVelocity);
+    kinetic = 0.5*streamMass*dot(correctedVelocity, correctedVelocity);
 
-    return vec4(
-      streamMass,
-      streamMass*correctedVelocity,
-      streamMass*excess
-    );
+    return vec4(streamMass, streamMass*correctedVelocity, streamMass*excess);
   }
 
   vec4 Advected() {
@@ -137,21 +117,20 @@ var CalcFragmentShaderSource = `
       for(int ix=0; ix<5; ix++) {
         int sx = ix-2;
         int sy = iy-2;
-        vec4 source = GetCell(sx,sy,0);
+        vec4 source = GetCell(sx, sy, 0);
         float kinetic;
-        result += Stream(source,-vec2(sx,sy),kinetic);
+        result += Stream(source, -vec2(sx,sy), kinetic);
         kineticSum += kinetic;
       }
     }
     if(result.r>0.) {
-      result.a += kineticSum
-        - 0.5*dot(result.gb,result.gb)/result.r;
+      result.a += kineticSum - 0.5*dot(result.gb, result.gb)/result.r;
     }
     return result;
   }
 
   void main() {
-    fieldSize = textureSize(u_fieldtexture,0);
+    fieldSize = textureSize(u_fieldtexture, 0);
     for(int layer=0; layer<`+FD+`; layer++) {
       tex3coord = ivec3(v_texcoord,layer);
       vec4 result;
@@ -162,12 +141,4 @@ var CalcFragmentShaderSource = `
   }
 `;
 
-var CalcProgram = createProgram4Frag(
-  gl,
-  CalcFragmentShaderSource,
-  [
-    "a_position", "u_fieldtexture", "u_nturn",
-    "u_dt", "u_focus", "u_maxMove",
-    "u_density", "u_repulsion", "u_bonding", "u_adhesion"
-  ]
-);
+var CalcProgram = createProgram4Frag(gl, CalcFragmentShaderSource, ["a_position", "u_fieldtexture", "u_nturn", "u_dt", "u_focus", "u_maxMove", "u_density", "u_repulsion", "u_bonding", "u_adhesion"]);

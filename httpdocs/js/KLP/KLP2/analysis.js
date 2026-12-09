@@ -25,7 +25,7 @@ function StatAccumulateCell(x, y, z) {
   klpExcessEnergy += c0.g;
   if(c0.r > 0.45) {
     klpOccupied ++;
-    StatMarkLive(x,y,0);
+    StatMarkLive(x, y, 0);
   }
 }
 

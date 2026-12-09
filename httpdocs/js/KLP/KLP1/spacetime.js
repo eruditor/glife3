@@ -1,4 +1,4 @@
-const KLP_POINT_DENSITY = GetIntParam('n',128)/(FW*FH);
+const KLP_POINT_DENSITY = GetIntParam('n', 128)/(FW*FH);
 
 function InitialFiller() {
   for(var z=0; z<1; z++) {
@@ -11,7 +11,7 @@ function InitialFiller() {
         var speed = KLPPhysics.initialSpeed*(0.35+0.65*Frand32());
         var vx = speed*Math.cos(angle);
         var vy = speed*Math.sin(angle);
-        SetCell(x,y,z,mass,mass*vx,mass*vy,0);
+        SetCell(x, y, z, mass, mass*vx, mass*vy, 0);
       }
     }
   }

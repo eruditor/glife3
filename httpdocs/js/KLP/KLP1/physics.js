@@ -26,18 +26,9 @@ function InitRules() {
   gl.uniform1f(CalcProgram.location.u_dt, KLPPhysics.dt);
   gl.uniform1f(CalcProgram.location.u_focus, KLPPhysics.focus);
   gl.uniform1f(CalcProgram.location.u_maxMove, KLPPhysics.maxMove);
-  gl.uniform1fv(
-    CalcProgram.location.u_density,
-    KLPPhysics.densities.slice(0,FD)
-  );
-  gl.uniform1fv(
-    CalcProgram.location.u_repulsion,
-    KLPPhysics.repulsions.slice(0,FD)
-  );
-  gl.uniform1fv(
-    CalcProgram.location.u_bonding,
-    KLPPhysics.bonding.slice(0,FD)
-  );
+  gl.uniform1fv(CalcProgram.location.u_density, KLPPhysics.densities.slice(0, FD));
+  gl.uniform1fv(CalcProgram.location.u_repulsion, KLPPhysics.repulsions.slice(0, FD));
+  gl.uniform1fv(CalcProgram.location.u_bonding, KLPPhysics.bonding.slice(0, FD));
   gl.uniform1f(CalcProgram.location.u_adhesion, KLPPhysics.adhesion);
   RandomRulesetJSON = JSON.stringify(KLPPhysics);
   return true;

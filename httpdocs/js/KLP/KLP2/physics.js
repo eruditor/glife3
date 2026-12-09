@@ -7,10 +7,7 @@ function KLPNumberParam(name, fallback) {
 
 var KLPPhysics = {
   dt: KLPNumberParam('dt', 1.00),
-  initialMaxSpeed: Math.min(
-    Math.abs(KLPNumberParam('speed', 0.10)),
-    0.099999
-  ),
+  initialMaxSpeed: Math.min(Math.abs(KLPNumberParam('speed', 0.10)), 0.099999),
   momentumGraphOffsetX: 800,
   momentumGraphOffsetY: 1200
 };

@@ -1,9 +1,6 @@
 function InitialFiller() {
   var cellCount = FW*FH;
-  var particleCount = Math.min(
-    Math.max(GetIntParam('n',128),0),
-    cellCount
-  );
+  var particleCount = Math.min(Math.max(GetIntParam('n', 128), 0), cellCount);
   var cells = new Array(cellCount);
   for(var i=0; i<cellCount; i++) cells[i] = i;
 
@@ -19,7 +16,7 @@ function InitialFiller() {
     var vx = speed*Math.cos(angle);
     var vy = speed*Math.sin(angle);
 
-    SetCell(x,y,0,1,0,0,0);
-    SetCell(x,y,1,0.5,0.5,vx,vy);
+    SetCell(x, y, 0, 1, 0, 0, 0);
+    SetCell(x, y, 1, 0.5, 0.5, vx, vy);
   }
 }
